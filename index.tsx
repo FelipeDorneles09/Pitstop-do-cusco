@@ -42,18 +42,7 @@ type Breed = {
   price: number;
   img: string;
   vibe: string;
-  extraComplementSlots?: number;
 };
-
-const COMPLEMENTS = [
-  "Queijo",
-  "Bacon",
-  "Milho",
-  "Batata-palha",
-  "Catupiry",
-  "Cebola",
-  "Maionese",
-];
 
 const BREEDS: Breed[] = [
   {
@@ -64,7 +53,6 @@ const BREEDS: Breed[] = [
     price: 5,
     img: dogCaramelo,
     vibe: "Pra quem é fiel ao básico bom.",
-    extraComplementSlots: 1,
   },
   {
     id: "golden",
@@ -74,7 +62,6 @@ const BREEDS: Breed[] = [
     price: 7,
     img: dogGolden,
     vibe: "Dobrou na salsicha, dobrou no amor.",
-    extraComplementSlots: 0,
   },
   {
     id: "fox",
@@ -84,7 +71,6 @@ const BREEDS: Breed[] = [
     price: 10,
     img: dogFox,
     vibe: "Recheado até o último latido.",
-    extraComplementSlots: 5,
   },
   {
     id: "doberman",
@@ -94,7 +80,6 @@ const BREEDS: Breed[] = [
     price: 12,
     img: dogDoberman,
     vibe: "Pra fome braba.",
-    extraComplementSlots: 5,
   },
   {
     id: "rottweiler",
@@ -104,7 +89,6 @@ const BREEDS: Breed[] = [
     price: 15,
     img: dogRott,
     vibe: "Late forte, come mais forte ainda.",
-    extraComplementSlots: 5,
   },
 ];
 
@@ -154,19 +138,28 @@ function Index() {
 
   return (
     <div className="min-h-screen text-foreground">
-      <Header user={auth.user} onLogout={auth.logout} onLogin={() => setShowLogin(true)} />
+      <Header 
+        user={auth.user} 
+        onLogout={auth.logout}
+        onLogin={() => setShowLogin(true)}
+      />
       <main>
         <Hero />
-        <Simulator
-          auth={auth}
-          showLogin={showLogin}
-          onRequestLogin={() => setShowLogin(true)}
-          onCloseLogin={() => setShowLogin(false)}
-        />
+        <Simulator auth={auth} />
         <Caocurso />
         <WhereWeAre />
       </main>
       <Footer />
+
+      {showLogin && (
+        <LoginModal
+          onClose={() => setShowLogin(false)}
+          onSuccess={(u) => {
+            auth.login(u);
+            setShowLogin(false);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -201,9 +194,9 @@ function Header({ user, onLogout, onLogin }: { user: User | null; onLogout: () =
           ) : (
             <button
               onClick={onLogin}
-              className="text-xs font-bold px-3 py-2 rounded-full ink-border chunky-shadow-sm bg-accent text-accent-foreground"
+              className="hidden sm:block text-xs font-bold px-4 py-2 rounded-full ink-border chunky-shadow-sm bg-primary text-primary-foreground"
             >
-              Entrar
+              Entrar 🐾
             </button>
           )}
           <a
@@ -299,50 +292,23 @@ function HeroCarousel() {
 
 /* ---------------- SIMULATOR ---------------- */
 
-function Simulator({
-  auth,
-  showLogin,
-  onRequestLogin,
-  onCloseLogin,
-}: {
-  auth: ReturnType<typeof useAuth>;
-  showLogin: boolean;
-  onRequestLogin: () => void;
-  onCloseLogin: () => void;
-}) {
+function Simulator({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const [breedId, setBreedId] = useState<string>("fox");
-  const [selectedComplements, setSelectedComplements] = useState<string[]>([]);
   const [drink, setDrink] = useState(true);
   const [name, setName] = useState("");
   const [joinContest, setJoinContest] = useState(false);
   const [done, setDone] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
   const [showPetCard, setShowPetCard] = useState(false);
 
   const breed = useMemo(() => BREEDS.find((b) => b.id === breedId)!, [breedId]);
-  const complementCount = breed.extraComplementSlots ?? 0;
   const total = breed.price + (drink ? 1 : 0);
-
-  useEffect(() => {
-    setSelectedComplements((current) => current.slice(0, complementCount));
-  }, [complementCount]);
-
-  function toggleComplement(option: string) {
-    setSelectedComplements((current) => {
-      if (current.includes(option)) {
-        return current.filter((item) => item !== option);
-      }
-      if (current.length >= complementCount) {
-        return current;
-      }
-      return [...current, option];
-    });
-  }
 
   function handleAdopt() {
     setDone(true);
     if (joinContest) {
       if (auth.user) setShowPetCard(true);
-      else onRequestLogin();
+      else setShowLogin(true);
     }
   }
 
@@ -388,44 +354,7 @@ function Simulator({
               </div>
 
               <div className="mt-7">
-                <StepHeader n={2} title="Escolha os complementos" />
-                {complementCount > 0 ? (
-                  <>
-                    <p className="mt-3 text-sm opacity-80">
-                      Selecione até {complementCount} complemento{complementCount > 1 ? "s" : ""} para o seu {breed.name}.
-                    </p>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                      {COMPLEMENTS.map((option) => {
-                        const selected = selectedComplements.includes(option);
-                        const disabled = !selected && selectedComplements.length >= complementCount;
-                        return (
-                          <button
-                            key={option}
-                            type="button"
-                            onClick={() => toggleComplement(option)}
-                            disabled={disabled}
-                            className={`rounded-2xl border px-4 py-3 text-left transition ${
-                              selected ? "bg-primary text-primary-foreground border-primary" : "bg-background border-border"
-                            } ${disabled ? "opacity-60 cursor-not-allowed" : "hover:-translate-y-0.5"}`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold">{option}</span>
-                              {selected ? <span className="text-xs uppercase tracking-widest">Selecionado</span> : null}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                ) : (
-                  <div className="mt-3 rounded-2xl bg-background/80 p-4 text-sm opacity-90">
-                    Este cusco não permite complementos opcionais.
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-7">
-                <StepHeader n={3} title="Quer um refri pra acompanhar?" />
+                <StepHeader n={2} title="Quer um refri pra acompanhar?" />
                 <button
                   onClick={() => setDrink((d) => !d)}
                   className={`mt-4 w-full sm:w-auto flex items-center gap-3 px-5 py-3 rounded-full ink-border chunky-shadow-sm font-bold ${
@@ -455,53 +384,8 @@ function Simulator({
               </div>
               <div className="mt-4 text-sm space-y-1.5 opacity-90">
                 <Row label={breed.name} value={`R$ ${breed.price},00`} />
-                <Row
-                  label="Complementos"
-                  value={
-                    selectedComplements.length > 0
-                      ? selectedComplements.join(", ")
-                      : complementCount > 0
-                      ? "Nenhum selecionado"
-                      : "Não disponível"
-                  }
-                />
                 <Row label="Refri" value={drink ? "R$ 1,00" : "—"} />
               </div>
-
-              <div className="mt-6 rounded-3xl bg-background/5 p-4 border border-background/50">
-                <p className="font-bold">Escolha seus complementos</p>
-                {complementCount > 0 ? (
-                  <>
-                    <p className="text-xs opacity-80 mt-1">Marque até {complementCount} complemento{complementCount > 1 ? "s" : ""}.</p>
-                    <div className="mt-3 grid gap-2">
-                      {COMPLEMENTS.map((option) => {
-                        const selected = selectedComplements.includes(option);
-                        const disabled = !selected && selectedComplements.length >= complementCount;
-                        return (
-                          <label
-                            key={option}
-                            className={`flex items-center gap-3 rounded-2xl border px-4 py-3 transition ${
-                              selected ? "border-primary bg-primary/10" : "border-border bg-background"
-                            } ${disabled ? "opacity-60 cursor-not-allowed" : "hover:border-accent"}`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={selected}
-                              disabled={disabled}
-                              onChange={() => toggleComplement(option)}
-                              className="h-4 w-4 accent-primary cursor-pointer"
-                            />
-                            <span className="text-sm font-medium">{option}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </>
-                ) : (
-                  <p className="mt-2 text-sm opacity-80">Este cusco não permite complementos opcionais.</p>
-                )}
-              </div>
-
               <div className="mt-4 pt-4 border-t border-background/30 flex justify-between items-baseline">
                 <span className="font-display">Total</span>
                 <span className="font-display text-3xl font-bold text-primary">R$ {total},00</span>
@@ -544,7 +428,6 @@ function Simulator({
               name={name}
               breed={breed}
               drink={drink}
-              complements={selectedComplements}
               total={total}
               onReset={() => {
                 setDone(false);
@@ -560,10 +443,10 @@ function Simulator({
 
       {showLogin && (
         <LoginModal
-          onClose={onCloseLogin}
+          onClose={() => setShowLogin(false)}
           onSuccess={(u) => {
             auth.login(u);
-            onCloseLogin();
+            setShowLogin(false);
             setShowPetCard(true);
           }}
         />
@@ -596,14 +479,12 @@ function Certificate({
   name,
   breed,
   drink,
-  complements,
   total,
   onReset,
 }: {
   name: string;
   breed: Breed;
   drink: boolean;
-  complements: string[];
   total: number;
   onReset: () => void;
 }) {
@@ -626,10 +507,6 @@ function Certificate({
             <div className="space-y-1.5 text-sm">
               <Row label="Raça" value={breed.name} />
               <Row label="Recheio" value={breed.desc} />
-              <Row
-                label="Complementos"
-                value={complements.length > 0 ? complements.join(", ") : "Nenhum selecionado"}
-              />
               <Row label="Refri" value={drink ? "Sim 🥤" : "Não"} />
               <Row label="Código de adoção" value={`#${code}`} />
               <div className="pt-2 mt-2 border-t flex justify-between items-baseline">
